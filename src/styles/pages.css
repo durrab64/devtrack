@@ -820,6 +820,10 @@
   color: var(--success-text);
 }
 
+.about-note {
+  margin-top: 14px;
+}
+
 /* ------------------------------ Responsive ------------------------------- */
 
 @media (max-width: 1180px) {

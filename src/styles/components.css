@@ -1577,3 +1577,51 @@
     bottom: 16px;
   }
 }
+
+/* -------------------------- Service worker update ------------------------- */
+
+.pwa-update {
+  position: fixed;
+  left: calc(var(--sidebar-width) + 24px);
+  bottom: 20px;
+  z-index: 130;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(440px, calc(100vw - var(--sidebar-width) - 48px));
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--elevated);
+  box-shadow: var(--shadow-md);
+  animation: toast-in 0.2s ease;
+}
+
+.app-shell--collapsed .pwa-update {
+  left: calc(var(--sidebar-collapsed) + 24px);
+  width: min(440px, calc(100vw - var(--sidebar-collapsed) - 48px));
+}
+
+.pwa-update__icon {
+  flex: 0 0 auto;
+  color: var(--accent-text);
+}
+
+.pwa-update p {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 900px) {
+  .pwa-update,
+  .app-shell--collapsed .pwa-update {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    width: auto;
+  }
+}

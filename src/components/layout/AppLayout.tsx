@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { ServiceWorkerStatus } from '../common/ServiceWorkerStatus';
 import { TaskFormModal } from '../tasks/TaskFormModal';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
@@ -81,6 +82,8 @@ export function AppLayout() {
         isOpen={quickAddOpen}
         onClose={() => setQuickAddOpen(false)}
       />
+
+      <ServiceWorkerStatus />
     </div>
   );
 }

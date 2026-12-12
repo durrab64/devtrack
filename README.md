@@ -7,6 +7,10 @@ DevTrack combines day-to-day task management with a structured learning roadmap
 and an honest self-assessed skills tracker. Everything runs in the browser and
 is stored in LocalStorage: there is no backend, no account and no analytics.
 
+It is also an installable PWA. Once the app has loaded, the shell is cached so it
+can open offline, and new deployments show a small “Reload” notice instead of
+swapping code underneath you.
+
 ## Features
 
 - **Dashboard** — greeting, today's tasks, quick stats, a weekly completion
@@ -34,6 +38,9 @@ is stored in LocalStorage: there is no backend, no account and no analytics.
 - **UX** — responsive sidebar (collapsible on desktop, drawer on mobile),
   keyboard-accessible dialogs, focus management, toasts, empty/error states,
   and WCAG AA color contrast.
+- **Installable PWA** — standalone display, maskable icons, an offline app shell
+  and a safe “Reload” prompt when a new deployment is ready. Installing the app
+  does not move or change the LocalStorage data.
 
 ## Tech stack
 
@@ -48,7 +55,8 @@ is stored in LocalStorage: there is no backend, no account and no analytics.
 
 ## Getting started
 
-Requires Node.js 20.19+ (or 22.12+) and npm.
+Requires Node.js 22.x and npm. This is pinned in `package.json` so local builds
+and Vercel use a compatible runtime.
 
 ```bash
 npm install
@@ -66,12 +74,61 @@ Open the printed local URL (normally <http://localhost:5173>).
 | `npm run build`     | Type-check and create a production build      |
 | `npm run preview`   | Serve the production build locally            |
 
+## Install as an app
+
+The production build includes a manifest, maskable icons and a service worker.
+Serve it over HTTPS (Vercel does this automatically) or on `localhost`, then
+install it from the browser.
+
+### Chrome (desktop)
+
+1. Open the deployed DevTrack URL.
+2. Click the install icon on the right side of the address bar (a monitor with a
+   down arrow), or open the three-dot menu → **Cast, save, and share** →
+   **Install page as app…** (the wording varies slightly by Chrome version).
+3. Choose **Install**. DevTrack opens in its own window.
+
+### Edge (desktop)
+
+1. Open the deployed DevTrack URL.
+2. Click the install icon in the address bar, or open the three-dot menu →
+   **Apps** → **Install this site as an app**.
+3. Choose **Install**.
+
+If installation is unavailable, DevTrack still works normally in a browser tab.
+
+The service worker is only registered in production builds. `npm run dev` does
+not register one; use `npm run preview` or the deployed site to test offline
+startup and update prompts. After the first successful production load the app
+shell is cached, so a later reload can start without a network connection.
+
+## Deploy to Vercel
+
+1. Push the repository to GitHub.
+2. In Vercel, choose **Add New… → Project** and import the repository.
+3. Keep the detected **Vite** preset. The build command is `npm run build` and
+   the output directory is `dist`; no environment variables are required.
+4. Deploy. `vercel.json` rewrites unknown paths to `index.html`, so routes such
+   as `/projects/:projectId` work on a direct visit or refresh.
+5. Every push to the connected branch creates a new deployment. Existing
+   LocalStorage data is untouched by a deployment.
+
+With the CLI:
+
+```bash
+npm install -g vercel
+vercel
+vercel --prod
+```
+
 ## Folder structure
 
 ```text
 tracker-fyp/
 ├── public/
+│   ├── icons/           # PWA icons (192/512, maskable and Apple touch)
 │   ├── favicon.svg
+│   ├── manifest.webmanifest
 │   └── robots.txt
 ├── src/
 │   ├── components/
@@ -93,8 +150,12 @@ tracker-fyp/
 ├── index.html
 ├── package.json
 ├── tsconfig.json
-└── vite.config.ts
+├── vercel.json          # SPA rewrite and static caching headers
+└── vite.config.ts       # React plugin + build-time service worker generator
 ```
+
+The production build also emits `dist/sw.js`. It is generated from the actual
+hashed build files, so it is never edited by hand.
 
 ## How data is stored
 
@@ -103,6 +164,16 @@ All state lives in a single versioned object under the LocalStorage key
 value is treated as `unknown` and rebuilt by a strict validator, so hand-edited
 or corrupted backups cannot crash the app. Unreadable data is copied to
 `devtrack:data:recovery` before a fresh workspace is created.
+
+LocalStorage is specific to one browser profile on one device. It is **not**
+stored in the service worker cache, uploaded, or synchronized to the cloud.
+Installing the PWA, receiving a new deployment, or opening DevTrack in a
+different browser/device does not move the data. Use **Export JSON backup** in
+Settings to move a workspace, and import it on the other device.
+
+The service worker only caches the application shell (HTML, CSS, JavaScript,
+manifest and icons). It never caches LocalStorage contents, and clearing site
+data still clears the workspace as before.
 
 Backups exported from Settings use the same shape:
 

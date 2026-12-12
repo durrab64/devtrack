@@ -354,6 +354,12 @@ export function SettingsPage() {
             </p>
           </div>
         </div>
+
+        <p className="settings-note about-note">
+          DevTrack can be installed from your browser's address bar or app menu.
+          Installed or not, the workspace stays in this browser profile and is
+          not synchronized to other devices.
+        </p>
       </Panel>
 
       <ConfirmDialog

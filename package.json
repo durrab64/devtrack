@@ -4,6 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "description": "A local-first developer learning and task management tracker.",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
