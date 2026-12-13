@@ -12,6 +12,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { SkillsPage } from './pages/SkillsPage';
 import { TasksPage } from './pages/TasksPage';
 import { TodayPage } from './pages/TodayPage';
+import { TopicPlanPage } from './pages/TopicPlanPage';
 import { UpcomingPage } from './pages/UpcomingPage';
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="projects/:projectId" element={<ProjectDetailPage />} />
             <Route path="roadmap" element={<RoadmapPage />} />
+            <Route path="roadmap/:topicId" element={<TopicPlanPage />} />
             <Route path="skills" element={<SkillsPage />} />
             <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="settings" element={<SettingsPage />} />

@@ -1,11 +1,51 @@
-import type { LearningPhase, LearningStatus, LearningTopic } from '../types';
+import type {
+  LearningPhase,
+  LearningStatus,
+  LearningTopic,
+  LearningTrack,
+} from '../types';
+import { getLearningPlan, getLearningPlanProgress } from '../services/learningPlans';
 import { LEARNING_PHASES } from '../services/seedData';
 
 /**
  * Learning progress helpers.
- * A topic only counts as complete when its stored status is `completed`.
- * Nothing here changes data — these functions only read it.
+ * A topic counts as fully complete only when its stored status is `completed`,
+ * but an active learning plan contributes its completed steps to the percentage
+ * so the roadmap reflects real work without auto-completing the topic.
  */
+
+function topicCompletionFraction(topic: LearningTopic): number {
+  if (topic.status === 'completed') {
+    return 1;
+  }
+  if (topic.learningPlan === null) {
+    return 0;
+  }
+
+  const plan = getLearningPlan(topic);
+  const progress = getLearningPlanProgress(
+    plan,
+    topic.learningPlan.completedStepKeys,
+  );
+  return progress.totalSteps === 0
+    ? 0
+    : progress.completedSteps / progress.totalSteps;
+}
+
+function toPercent(
+  topics: LearningTopic[],
+  completed: number,
+): number {
+  if (topics.length === 0) {
+    return 0;
+  }
+  const fraction = topics.reduce(
+    (sum, topic) => sum + topicCompletionFraction(topic),
+    0,
+  );
+  const percent = Math.round((fraction / topics.length) * 100);
+  return completed < topics.length ? Math.min(99, percent) : 100;
+}
 
 export interface TopicProgress {
   total: number;
@@ -32,10 +72,7 @@ export function getPhaseProgress(
   return {
     total: phaseTopics.length,
     completed,
-    percent:
-      phaseTopics.length === 0
-        ? 0
-        : Math.round((completed / phaseTopics.length) * 100),
+    percent: toPercent(phaseTopics, completed),
   };
 }
 
@@ -49,8 +86,7 @@ export function getOverallLearningProgress(
   return {
     total: topics.length,
     completed,
-    percent:
-      topics.length === 0 ? 0 : Math.round((completed / topics.length) * 100),
+    percent: toPercent(topics, completed),
   };
 }
 
@@ -76,4 +112,59 @@ export function countByLearningStatus(
     practicing: topics.filter((topic) => topic.status === 'practicing').length,
     completed: topics.filter((topic) => topic.status === 'completed').length,
   };
+}
+
+/** Progress for one curriculum track (core, advanced or optional). */
+export function getTrackProgress(
+  topics: LearningTopic[],
+  track: LearningTrack,
+): TopicProgress {
+  const trackTopics = topics.filter((topic) => topic.track === track);
+  const completed = trackTopics.filter(
+    (topic) => topic.status === 'completed',
+  ).length;
+
+  return {
+    total: trackTopics.length,
+    completed,
+    percent: toPercent(trackTopics, completed),
+  };
+}
+
+/**
+ * The next sensible topic to study: an incomplete, non-optional topic whose
+ * prerequisites are all complete. If nothing is unblocked, falls back to the
+ * first incomplete non-optional topic. Optional work never blocks the core path.
+ */
+export function getNextRecommendedTopic(
+  topics: LearningTopic[],
+): LearningTopic | null {
+  const completedKeys = new Set(
+    topics
+      .filter((topic) => topic.status === 'completed')
+      .map((topic) => (topic.key !== '' ? topic.key : topic.id)),
+  );
+  const candidates = topics.filter(
+    (topic) => topic.status !== 'completed' && topic.track !== 'optional',
+  );
+
+  const unblocked = candidates.find((topic) =>
+    topic.prerequisites.every((key) => completedKeys.has(key)),
+  );
+
+  return unblocked ?? candidates[0] ?? null;
+}
+
+/** Human-readable prerequisite names, falling back to the stored key. */
+export function getPrerequisiteLabels(
+  topic: LearningTopic,
+  topics: LearningTopic[],
+): string[] {
+  const byKey = new Map(
+    topics
+      .filter((item) => item.key !== '')
+      .map((item) => [item.key, item.name]),
+  );
+
+  return topic.prerequisites.map((key) => byKey.get(key) ?? key);
 }

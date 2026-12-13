@@ -1,6 +1,9 @@
 import type {
   Difficulty,
+  LearningPlanStatus,
   LearningStatus,
+  LearningTopicType,
+  LearningTrack,
   Priority,
   ProjectStatus,
   SkillLevel,
@@ -79,6 +82,7 @@ export const TASK_FILTER_OPTIONS: { value: TaskFilter; label: string }[] = [
   { value: 'today', label: 'Today' },
   { value: 'upcoming', label: 'Upcoming' },
   { value: 'overdue', label: 'Overdue' },
+  { value: 'learning', label: 'Learning' },
   { value: 'completed', label: 'Completed' },
   { value: 'high', label: 'High priority' },
 ];
@@ -127,6 +131,36 @@ export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   intermediate: 'Intermediate',
   advanced: 'Advanced',
 };
+
+export const TRACK_LABELS: Record<LearningTrack, string> = {
+  core: 'Core',
+  advanced: 'Advanced',
+  optional: 'Optional',
+};
+
+export const TRACK_OPTIONS: { value: LearningTrack; label: string }[] = [
+  { value: 'core', label: 'Core' },
+  { value: 'advanced', label: 'Advanced' },
+  { value: 'optional', label: 'Optional' },
+];
+
+export const TOPIC_TYPE_LABELS: Record<LearningTopicType, string> = {
+  learning: 'Learning',
+  project: 'Practical project',
+};
+
+export const LEARNING_PLAN_STATUS_LABELS: Record<LearningPlanStatus, string> = {
+  active: 'In progress',
+  paused: 'Paused',
+  stopped: 'Stopped',
+  completed: 'Completed',
+};
+
+export const TOPIC_TYPE_OPTIONS: { value: LearningTopicType; label: string }[] =
+  [
+    { value: 'learning', label: 'Learning' },
+    { value: 'project', label: 'Practical project' },
+  ];
 
 export const DIFFICULTY_OPTIONS: { value: Difficulty; label: string }[] = [
   { value: 'beginner', label: 'Beginner' },

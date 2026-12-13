@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Check } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../../context/ToastContext';
 import type {
@@ -140,6 +141,7 @@ function TaskFormContent({
         .map((tag) => tag.trim())
         .filter((tag) => tag !== ''),
       projectId: projectId === '' ? null : projectId,
+      learningTask: task?.learningTask ?? null,
     };
 
     if (task !== null) {
@@ -210,6 +212,20 @@ function TaskFormContent({
           placeholder="Add any useful context…"
           rows={3}
         />
+
+        {task?.learningTask !== null && task?.learningTask !== undefined && (
+          <div className="form-note">
+            <p>
+              <strong>Linked learning task.</strong> This task belongs to{' '}
+              <Link to={`/roadmap/${task.learningTask.topicId}`}>
+                {task.learningTask.topicName}
+              </Link>{' '}
+              → {task.learningTask.moduleTitle} →{' '}
+              {task.learningTask.subtopicTitle}. Changing its status updates the
+              matching plan step.
+            </p>
+          </div>
+        )}
 
         <div className="form-grid">
           <Select

@@ -49,7 +49,7 @@ export function PhaseSection({
           <div className="phase-section__count">
             <strong>{progress.percent}%</strong>
             <span>
-              {progress.completed}/{progress.total} topics
+              {progress.completed}/{progress.total} items
             </span>
           </div>
 
@@ -80,6 +80,52 @@ export function PhaseSection({
         size="sm"
         label={`${phase.title} progress`}
       />
+
+      <details className="phase-section__details">
+        <summary>Phase plan and completion criteria</summary>
+        <div className="phase-section__details-body">
+          <div className="phase-section__detail">
+            <span>Prerequisites</span>
+            <p>
+              {phase.prerequisites.length > 0
+                ? phase.prerequisites.join(', ')
+                : 'None — start here.'}
+            </p>
+          </div>
+
+          <div className="phase-section__detail">
+            <span>Estimated effort</span>
+            <p>~{phase.estimatedHours} hours (estimate, not a deadline)</p>
+          </div>
+
+          <div className="phase-section__detail">
+            <span>Practical projects</span>
+            <p>
+              {phase.projects.length}{' '}
+              {phase.projects.length === 1 ? 'project' : 'projects'} tracked as
+              project items below.
+            </p>
+          </div>
+
+          <div className="phase-section__detail">
+            <span>Learning objectives</span>
+            <ul>
+              {phase.objectives.map((objective) => (
+                <li key={objective}>{objective}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="phase-section__detail">
+            <span>Completion criteria</span>
+            <ul>
+              {phase.completionCriteria.map((criterion) => (
+                <li key={criterion}>{criterion}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </details>
 
       {!collapsed && (
         <div className="phase-section__body">

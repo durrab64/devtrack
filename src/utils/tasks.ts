@@ -36,6 +36,8 @@ export function filterTasks(tasks: Task[], filter: TaskFilter): Task[] {
       return tasks.filter(isTaskUpcoming);
     case 'overdue':
       return tasks.filter(isTaskOverdue);
+    case 'learning':
+      return tasks.filter((task) => task.learningTask !== null);
     case 'completed':
       return tasks.filter((task) => task.status === 'completed');
     case 'high':
@@ -64,6 +66,7 @@ export function getFilterCounts(tasks: Task[]): Record<TaskFilter, number> {
     today: tasks.filter(isTaskDueToday).length,
     upcoming: tasks.filter(isTaskUpcoming).length,
     overdue: tasks.filter(isTaskOverdue).length,
+    learning: tasks.filter((task) => task.learningTask !== null).length,
     completed: tasks.filter((task) => task.status === 'completed').length,
     high: tasks.filter(
       (task) =>
@@ -79,7 +82,15 @@ export function searchTasks(tasks: Task[], query: string): Task[] {
     return tasks;
   }
   return tasks.filter((task) => {
-    const haystack = [task.title, task.description, ...task.tags]
+    const link = task.learningTask;
+    const haystack = [
+      task.title,
+      task.description,
+      ...task.tags,
+      link?.topicName ?? '',
+      link?.moduleTitle ?? '',
+      link?.subtopicTitle ?? '',
+    ]
       .join(' ')
       .toLowerCase();
     return haystack.includes(term);

@@ -1,4 +1,5 @@
 import { Pencil, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import type { Task, TaskCategory } from '../../types';
 import { CATEGORY_LABELS, PRIORITY_LABELS } from '../../utils/constants';
@@ -40,13 +41,18 @@ export function TaskCard({
   onDelete,
   compact = false,
 }: TaskCardProps) {
-  const { toggleTaskCompleted, projects } = useApp();
+  const { toggleTaskCompleted, projects, topics } = useApp();
 
   const isCompleted = task.status === 'completed';
   const overdue = isTaskOverdue(task);
   const project = projects.find((item) => item.id === task.projectId);
   const dueText = getDueDateLabel(task.dueDate);
   const timeText = formatTime(task.dueTime);
+  const link = task.learningTask;
+  const linkedTopic =
+    link === null
+      ? undefined
+      : topics.find((topic) => topic.id === link.topicId);
 
   return (
     <article
@@ -97,11 +103,51 @@ export function TaskCard({
             {task.status === 'in-progress' && (
               <Badge tone="accent">In progress</Badge>
             )}
+            {link !== null && <Badge tone="accent">Learning plan</Badge>}
           </div>
         </div>
 
         {!compact && task.description !== '' && (
           <p className="task-card__description">{task.description}</p>
+        )}
+
+        {!compact && link !== null && (
+          <div className="task-card__learning">
+            <p className="task-card__learning-parent">
+              <span>Parent topic</span>
+              {linkedTopic !== undefined ? (
+                <Link to={`/roadmap/${linkedTopic.id}`}>
+                  {linkedTopic.name}
+                </Link>
+              ) : (
+                <span>{link.topicName !== '' ? link.topicName : 'Deleted topic'}</span>
+              )}
+              <span className="task-card__learning-separator" aria-hidden="true">
+                /
+              </span>
+              <span>{link.moduleTitle}</span>
+            </p>
+            <p className="task-card__learning-step">{link.subtopicTitle}</p>
+            <p className="task-card__learning-criteria">
+              <strong>Completion check</strong>
+              {link.completionCriteria}
+            </p>
+            <p className="task-card__learning-meta">
+              <span>~{link.estimatedMinutes} min</span>
+              {link.resourceUrl !== null && (
+                <a
+                  href={link.resourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {link.resourceTitle ?? 'Open resource'}
+                </a>
+              )}
+              {linkedTopic !== undefined && (
+                <Link to={`/roadmap/${linkedTopic.id}`}>Open plan</Link>
+              )}
+            </p>
+          </div>
         )}
 
         <div className="task-card__meta">

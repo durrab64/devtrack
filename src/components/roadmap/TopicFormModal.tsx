@@ -11,12 +11,16 @@ import type {
   LearningStatus,
   LearningTopic,
   LearningTopicInput,
+  LearningTopicType,
+  LearningTrack,
   Priority,
 } from '../../types';
 import {
   DIFFICULTY_OPTIONS,
   LEARNING_STATUS_OPTIONS,
   PRIORITY_OPTIONS,
+  TOPIC_TYPE_OPTIONS,
+  TRACK_OPTIONS,
 } from '../../utils/constants';
 import { getTodayString } from '../../utils/date';
 import { isSafeHttpUrl, normalizeHttpUrl } from '../../utils/url';
@@ -87,8 +91,24 @@ function TopicFormContent({
   const [priority, setPriority] = useState<Priority>(
     topic?.priority ?? 'medium',
   );
+  const [track, setTrack] = useState<LearningTrack>(topic?.track ?? 'core');
+  const [type, setType] = useState<LearningTopicType>(
+    topic?.type ?? 'learning',
+  );
   const [status, setStatus] = useState<LearningStatus>(
     topic?.status ?? 'not-started',
+  );
+  const [prerequisites, setPrerequisites] = useState(
+    (topic?.prerequisites ?? []).join(', '),
+  );
+  const [exercise, setExercise] = useState(topic?.exercise ?? '');
+  const [completionCriteria, setCompletionCriteria] = useState(
+    topic?.completionCriteria ?? '',
+  );
+  const [estimatedHours, setEstimatedHours] = useState(
+    topic?.estimatedHours !== null && topic?.estimatedHours !== undefined
+      ? String(topic.estimatedHours)
+      : '',
   );
   const [startDate, setStartDate] = useState(topic?.startDate ?? '');
   const [completedAt, setCompletedAt] = useState(topic?.completedAt ?? '');
@@ -99,6 +119,7 @@ function TopicFormContent({
 
   const [nameError, setNameError] = useState<string | undefined>(undefined);
   const [dateError, setDateError] = useState<string | undefined>(undefined);
+  const [hoursError, setHoursError] = useState<string | undefined>(undefined);
   const [resourceError, setResourceError] = useState<string | undefined>(
     undefined,
   );
@@ -161,6 +182,18 @@ function TopicFormContent({
       setDateError(undefined);
     }
 
+    const numericHours =
+      estimatedHours.trim() === '' ? null : Number(estimatedHours);
+    if (
+      numericHours !== null &&
+      (!Number.isFinite(numericHours) || numericHours < 0)
+    ) {
+      setHoursError('Enter a positive number of hours, or leave it empty.');
+      hasError = true;
+    } else {
+      setHoursError(undefined);
+    }
+
     if (hasError) {
       return;
     }
@@ -184,16 +217,32 @@ function TopicFormContent({
     setResourceError(undefined);
 
     const input: LearningTopicInput = {
+      key: topic?.key ?? '',
       phaseId,
       name,
       description,
       difficulty,
       priority,
+      track,
+      type,
+      prerequisites: [
+        ...new Set(
+          prerequisites
+            .split(',')
+            .map((item) => item.trim())
+            .filter((item) => item !== ''),
+        ),
+      ],
+      exercise: exercise.trim(),
+      completionCriteria: completionCriteria.trim(),
+      estimatedHours:
+        numericHours === null ? null : Math.round(numericHours),
       status,
       startDate: startDate === '' ? null : startDate,
       completedAt: completedAt === '' ? null : completedAt,
       notes,
       resources: normalizedResources,
+      learningPlan: topic?.learningPlan ?? null,
     };
 
     if (topic !== null) {
@@ -258,6 +307,22 @@ function TopicFormContent({
             options={PHASE_OPTIONS}
           />
           <Select
+            label="Curriculum track"
+            value={track}
+            onChange={(event) =>
+              setTrack(event.target.value as LearningTrack)
+            }
+            options={TRACK_OPTIONS}
+          />
+          <Select
+            label="Item type"
+            value={type}
+            onChange={(event) =>
+              setType(event.target.value as LearningTopicType)
+            }
+            options={TOPIC_TYPE_OPTIONS}
+          />
+          <Select
             label="Difficulty"
             value={difficulty}
             onChange={(event) =>
@@ -280,6 +345,16 @@ function TopicFormContent({
               setPriority(event.target.value as Priority)
             }
             options={PRIORITY_OPTIONS}
+          />
+          <Input
+            label="Estimated hours"
+            type="number"
+            min="0"
+            step="1"
+            value={estimatedHours}
+            onChange={(event) => setEstimatedHours(event.target.value)}
+            hint="An estimate, not a deadline."
+            error={hoursError}
           />
           <Input
             label="Start date"
@@ -308,6 +383,31 @@ function TopicFormContent({
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={2}
+        />
+
+        <Textarea
+          label="Prerequisites"
+          value={prerequisites}
+          onChange={(event) => setPrerequisites(event.target.value)}
+          placeholder="Comma-separated curriculum keys or your own labels"
+          rows={2}
+          hint="Used to show what should be studied first. Optional."
+        />
+
+        <Textarea
+          label="Practical exercise"
+          value={exercise}
+          onChange={(event) => setExercise(event.target.value)}
+          placeholder="What should be built or practised for this item?"
+          rows={3}
+        />
+
+        <Textarea
+          label="Completion criteria"
+          value={completionCriteria}
+          onChange={(event) => setCompletionCriteria(event.target.value)}
+          placeholder="How will you know this is genuinely complete?"
+          rows={3}
         />
 
         <Textarea

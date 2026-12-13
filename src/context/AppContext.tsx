@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import type {
   AppData,
+  LearningPlanState,
   LearningTopic,
   LearningTopicInput,
   Project,
@@ -17,6 +18,7 @@ import type {
   SkillLevel,
   Task,
   TaskInput,
+  TaskStatus,
   UserPreferences,
 } from '../types';
 import {
@@ -25,6 +27,12 @@ import {
   saveAppData,
 } from '../services/storage';
 import { createDefaultData } from '../services/seedData';
+import { getLearningPlan, getPlanStepKey } from '../services/learningPlans';
+import {
+  applyTaskCompletionToTopics,
+  createLearningTasks,
+  setStepCompleted,
+} from '../services/learningTasks';
 import { getTodayString } from '../utils/date';
 import { useToast } from './ToastContext';
 
@@ -57,6 +65,18 @@ interface AppContextValue {
   addTopic: (input: LearningTopicInput) => LearningTopic;
   updateTopic: (id: string, changes: Partial<LearningTopicInput>) => void;
   deleteTopic: (id: string) => void;
+
+  /** Starts (or restarts) a topic's learning plan and its linked tasks. */
+  startLearningPlan: (topicId: string) => void;
+  resumeLearningPlan: (topicId: string) => void;
+  pauseLearningPlan: (topicId: string) => void;
+  stopLearningPlan: (topicId: string) => void;
+  /** Checks or unchecks one plan step and mirrors it to the linked task. */
+  toggleLearningStep: (
+    topicId: string,
+    moduleKey: string,
+    subtopicKey: string,
+  ) => void;
 
   updateSkillLevel: (id: string, level: SkillLevel) => void;
   addSkill: (name: string) => Skill | null;
@@ -127,6 +147,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dueDate: input.dueDate || null,
       dueTime: input.dueTime || null,
       projectId: input.projectId || null,
+      learningTask: input.learningTask ?? null,
       status: input.status,
       createdAt: now,
       updatedAt: now,
@@ -139,10 +160,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   function updateTask(id: string, changes: Partial<TaskInput>): void {
     const now = new Date().toISOString();
+    const today = getTodayString();
 
-    setData((current) => ({
-      ...current,
-      tasks: current.tasks.map((task) => {
+    setData((current) => {
+      const previous = current.tasks.find((task) => task.id === id);
+
+      const tasks = current.tasks.map((task) => {
         if (task.id !== id) {
           return task;
         }
@@ -169,6 +192,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
             changes.projectId !== undefined
               ? changes.projectId || null
               : task.projectId,
+          learningTask:
+            changes.learningTask !== undefined
+              ? changes.learningTask
+              : task.learningTask,
           updatedAt: now,
         };
 
@@ -177,8 +204,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
           next.status === 'completed' ? (task.completedAt ?? now) : null;
 
         return next;
-      }),
-    }));
+      });
+
+      const updated = tasks.find((task) => task.id === id);
+      const link = previous?.learningTask ?? null;
+      const topics =
+        link !== null &&
+        updated !== undefined &&
+        previous !== undefined &&
+        previous.status !== updated.status
+          ? applyTaskCompletionToTopics(
+              current.topics,
+              link.topicId,
+              link.moduleKey,
+              link.subtopicKey,
+              updated.status === 'completed',
+              now,
+              today,
+            )
+          : current.topics;
+
+      return { ...current, tasks, topics };
+    });
   }
 
   function deleteTask(id: string): void {
@@ -190,22 +237,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   function toggleTaskCompleted(id: string): void {
     const now = new Date().toISOString();
+    const today = getTodayString();
 
-    setData((current) => ({
-      ...current,
-      tasks: current.tasks.map((task) => {
-        if (task.id !== id) {
-          return task;
-        }
-        const isCompleted = task.status === 'completed';
-        return {
-          ...task,
-          status: isCompleted ? 'not-started' : 'completed',
-          completedAt: isCompleted ? null : now,
-          updatedAt: now,
-        };
-      }),
-    }));
+    setData((current) => {
+      const previous = current.tasks.find((task) => task.id === id);
+      if (previous === undefined) {
+        return current;
+      }
+
+      const isCompleted = previous.status === 'completed';
+      const nextStatus: TaskStatus = isCompleted ? 'not-started' : 'completed';
+      const tasks = current.tasks.map((task) =>
+        task.id === id
+          ? {
+              ...task,
+              status: nextStatus,
+              completedAt: isCompleted ? null : now,
+              updatedAt: now,
+            }
+          : task,
+      );
+      const link = previous.learningTask;
+      const topics =
+        link === null
+          ? current.topics
+          : applyTaskCompletionToTopics(
+              current.topics,
+              link.topicId,
+              link.moduleKey,
+              link.subtopicKey,
+              !isCompleted,
+              now,
+              today,
+            );
+
+      return { ...current, tasks, topics };
+    });
   }
 
   /* ------------------------------- Projects ------------------------------ */
@@ -344,6 +411,186 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   }
 
+  function activateLearningPlan(topicId: string): void {
+    const now = new Date().toISOString();
+    const today = getTodayString();
+
+    setData((current) => {
+      const topic = current.topics.find((item) => item.id === topicId);
+      if (topic === undefined) {
+        return current;
+      }
+
+      const previous = topic.learningPlan;
+      if (previous !== null && previous.status === 'completed') {
+        return current;
+      }
+
+      const plan = getLearningPlan(topic);
+      const base: LearningPlanState = previous ?? {
+        status: 'active',
+        startedAt: now,
+        pausedAt: null,
+        stoppedAt: null,
+        completedAt: null,
+        completedStepKeys: [],
+        generatedTaskKeys: [],
+      };
+      const state: LearningPlanState = {
+        ...base,
+        status: 'active',
+        pausedAt: null,
+        stoppedAt: null,
+        completedAt: null,
+        startedAt: base.startedAt === '' ? now : base.startedAt,
+      };
+
+      const { tasks: newTasks, generatedTaskKeys } = createLearningTasks(
+        topic,
+        plan,
+        state,
+        current.tasks,
+        now,
+      );
+
+      const nextTopic: LearningTopic = {
+        ...topic,
+        // Starting a plan promotes a fresh topic to "learning" but never
+        // un-completes a topic the user has already finished.
+        status:
+          topic.status === 'not-started' ? 'learning' : topic.status,
+        startDate: topic.startDate ?? today,
+        learningPlan: { ...state, generatedTaskKeys },
+      };
+
+      return {
+        ...current,
+        tasks: [...newTasks, ...current.tasks],
+        topics: current.topics.map((item) =>
+          item.id === topicId ? nextTopic : item,
+        ),
+      };
+    });
+  }
+
+  function startLearningPlan(topicId: string): void {
+    activateLearningPlan(topicId);
+  }
+
+  function resumeLearningPlan(topicId: string): void {
+    activateLearningPlan(topicId);
+  }
+
+  function pauseLearningPlan(topicId: string): void {
+    const now = new Date().toISOString();
+
+    setData((current) => ({
+      ...current,
+      topics: current.topics.map((topic) => {
+        if (
+          topic.id !== topicId ||
+          topic.learningPlan === null ||
+          topic.learningPlan.status !== 'active'
+        ) {
+          return topic;
+        }
+        return {
+          ...topic,
+          learningPlan: {
+            ...topic.learningPlan,
+            status: 'paused',
+            pausedAt: now,
+          },
+        };
+      }),
+    }));
+  }
+
+  function stopLearningPlan(topicId: string): void {
+    const now = new Date().toISOString();
+
+    setData((current) => ({
+      ...current,
+      topics: current.topics.map((topic) => {
+        if (
+          topic.id !== topicId ||
+          topic.learningPlan === null ||
+          topic.learningPlan.status === 'completed' ||
+          topic.learningPlan.status === 'stopped'
+        ) {
+          return topic;
+        }
+        return {
+          ...topic,
+          learningPlan: {
+            ...topic.learningPlan,
+            status: 'stopped',
+            stoppedAt: now,
+            pausedAt: null,
+          },
+        };
+      }),
+    }));
+  }
+
+  function toggleLearningStep(
+    topicId: string,
+    moduleKey: string,
+    subtopicKey: string,
+  ): void {
+    const now = new Date().toISOString();
+    const today = getTodayString();
+
+    setData((current) => {
+      const topic = current.topics.find((item) => item.id === topicId);
+      if (topic === undefined || topic.learningPlan === null) {
+        return current;
+      }
+
+      const stepKey = getPlanStepKey(moduleKey, subtopicKey);
+      const wasCompleted =
+        topic.learningPlan.completedStepKeys.includes(stepKey);
+      const nextTopic = setStepCompleted(
+        topic,
+        getLearningPlan(topic),
+        moduleKey,
+        subtopicKey,
+        !wasCompleted,
+        now,
+        today,
+      );
+
+      const tasks = current.tasks.map((task) => {
+        const link = task.learningTask;
+        if (
+          link === null ||
+          link.topicId !== topicId ||
+          link.moduleKey !== moduleKey ||
+          link.subtopicKey !== subtopicKey
+        ) {
+          return task;
+        }
+        const nextStatus: TaskStatus = wasCompleted
+          ? 'not-started'
+          : 'completed';
+        return {
+          ...task,
+          status: nextStatus,
+          completedAt: wasCompleted ? null : now,
+          updatedAt: now,
+        };
+      });
+
+      return {
+        ...current,
+        tasks,
+        topics: current.topics.map((item) =>
+          item.id === topicId ? nextTopic : item,
+        ),
+      };
+    });
+  }
+
   /* -------------------------------- Skills ------------------------------- */
 
   function updateSkillLevel(id: string, level: SkillLevel): void {
@@ -428,6 +675,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addTopic,
     updateTopic,
     deleteTopic,
+    startLearningPlan,
+    resumeLearningPlan,
+    pauseLearningPlan,
+    stopLearningPlan,
+    toggleLearningStep,
     updateSkillLevel,
     addSkill,
     deleteSkill,

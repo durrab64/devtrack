@@ -12,14 +12,20 @@ import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { LEARNING_PHASES } from '../services/seedData';
-import type { LearningStatus, LearningTopic } from '../types';
-import { LEARNING_STATUS_OPTIONS } from '../utils/constants';
+import type {
+  LearningStatus,
+  LearningTopic,
+  LearningTrack,
+} from '../types';
+import { LEARNING_STATUS_OPTIONS, TRACK_OPTIONS } from '../utils/constants';
 import {
   countByLearningStatus,
   getCurrentPhase,
+  getNextRecommendedTopic,
   getOverallLearningProgress,
   getPhaseProgress,
   getTopicsForPhase,
+  getTrackProgress,
 } from '../utils/learning';
 
 export function RoadmapPage() {
@@ -32,6 +38,7 @@ export function RoadmapPage() {
   const [statusFilter, setStatusFilter] = useState<LearningStatus | 'all'>(
     'all',
   );
+  const [trackFilter, setTrackFilter] = useState<LearningTrack | 'all'>('all');
   const [collapsedPhases, setCollapsedPhases] = useState<number[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [editingTopic, setEditingTopic] = useState<LearningTopic | null>(null);
@@ -43,16 +50,24 @@ export function RoadmapPage() {
   const overall = getOverallLearningProgress(topics);
   const currentPhase = getCurrentPhase(topics);
   const statusCounts = countByLearningStatus(topics);
+  const coreProgress = getTrackProgress(topics, 'core');
+  const nextTopic = getNextRecommendedTopic(topics);
 
-  const isFiltering = search.trim() !== '' || statusFilter !== 'all';
+  const isFiltering =
+    search.trim() !== '' || statusFilter !== 'all' || trackFilter !== 'all';
   const term = search.trim().toLowerCase();
 
   const visibleTopics = topics.filter((topic) => {
     const matchesStatus =
       statusFilter === 'all' || topic.status === statusFilter;
+    const matchesTrack = trackFilter === 'all' || topic.track === trackFilter;
     const haystack =
       `${topic.name} ${topic.description} ${topic.notes}`.toLowerCase();
-    return matchesStatus && (term === '' || haystack.includes(term));
+    return (
+      matchesStatus &&
+      matchesTrack &&
+      (term === '' || haystack.includes(term))
+    );
   });
 
   const phasesToRender = isFiltering
@@ -112,13 +127,14 @@ export function RoadmapPage() {
   function clearFilters() {
     setSearch('');
     setStatusFilter('all');
+    setTrackFilter('all');
   }
 
   return (
     <div className="page">
       <PageHeader
         title="Learning Roadmap"
-        description="Everything to learn before the 2027–2028 project. Topics only complete when you mark them yourself."
+        description="A dependency-based engineering curriculum for the 2027–2028 FYP. Progress is manual, optional work never blocks the core path, and effort values are estimates."
         actions={
           <Button
             variant="primary"
@@ -136,7 +152,7 @@ export function RoadmapPage() {
           <div className="learning-summary__numbers">
             <strong>{overall.percent}%</strong>
             <span>
-              {overall.completed} of {overall.total} topics completed
+              {overall.completed} of {overall.total} items completed
             </span>
           </div>
           <ProgressBar
@@ -156,14 +172,23 @@ export function RoadmapPage() {
             </strong>
           </div>
           <div className="learning-summary__stat">
-            <span>Actively learning</span>
+            <span>Core path</span>
             <strong>
-              {statusCounts.learning + statusCounts.practicing} topics
+              {coreProgress.percent}% ({coreProgress.completed}/
+              {coreProgress.total})
             </strong>
           </div>
           <div className="learning-summary__stat">
-            <span>Not started</span>
-            <strong>{statusCounts['not-started']} topics</strong>
+            <span>Next recommended</span>
+            <strong>
+              {nextTopic !== null ? nextTopic.name : 'Core path complete'}
+            </strong>
+          </div>
+          <div className="learning-summary__stat">
+            <span>Actively learning</span>
+            <strong>
+              {statusCounts.learning + statusCounts.practicing} items
+            </strong>
           </div>
         </div>
       </section>
@@ -190,13 +215,28 @@ export function RoadmapPage() {
             </option>
           ))}
         </select>
+        <select
+          className="toolbar-select"
+          aria-label="Filter by curriculum track"
+          value={trackFilter}
+          onChange={(event) =>
+            setTrackFilter(event.target.value as LearningTrack | 'all')
+          }
+        >
+          <option value="all">Core, advanced and optional</option>
+          {TRACK_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       {isFiltering && phasesToRender.length === 0 ? (
         <EmptyState
           icon={<Search size={22} />}
           title="No matching topics"
-          message="Try a different search term or learning status."
+          message="Try a different search term, learning status or curriculum track."
           action={<Button onClick={clearFilters}>Clear filters</Button>}
         />
       ) : (

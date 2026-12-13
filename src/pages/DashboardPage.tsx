@@ -291,7 +291,8 @@ export function DashboardPage() {
               </strong>
             </div>
             <p className="panel__note">
-              Progress only changes when you mark a topic complete.
+              Completed plan steps count toward roadmap progress, but a topic is
+              only marked complete when every step is done.
             </p>
           </div>
         </Panel>

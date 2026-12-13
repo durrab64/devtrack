@@ -23,11 +23,20 @@ swapping code underneath you.
 - **Projects** — CRUD with start/target dates and statuses. Progress is
   calculated automatically from the project's tasks, and a detail page lists
   only that project's work.
-- **Learning Roadmap** — 7 phases and 61 seeded topics covering the preparation
-  plan for the 2027–2028 project. Topics track difficulty, priority, status,
-  dates, notes and optional resource links. Progress is per phase and overall,
-  and **topics never complete automatically**.
-- **Skills Tracker** — 15 seeded skills with five self-assessed levels. Levels
+- **Learning Roadmap** — 15 dependency-ordered phases with 229 seeded learning
+  topics and 30 practical projects for the 2027–2028 FYP preparation plan.
+  Items track core/advanced/optional track, difficulty, priority, status, dates,
+  prerequisites, effort estimates, notes, completion criteria and resource
+  links. Progress is per phase and overall, with search and status/track
+  filters, and **items never complete automatically** when you open them.
+- **Learning plans** — every roadmap item opens a structured syllabus with an
+  overview, why it matters, prerequisites, ordered modules and subtopics,
+  explanations, exercises, mini-projects, completion checks, study-time
+  estimates, curated resources and common mistakes. **Start learning** marks the
+  topic active, creates one linked task per step in My Tasks, and keeps both
+  sides in sync. Plans can be paused, resumed or stopped without losing
+  completed steps, and repeated activation never duplicates tasks.
+- **Skills Tracker** — 18 seeded skills with five self-assessed levels. Levels
   only change when you set them; no automatic mastery claims.
 - **Analytics** — totals, completion rate, weekly/monthly productivity, learning
   and project progress, plus a combined task/topic activity history. All charts
@@ -141,7 +150,7 @@ tracker-fyp/
 │   ├── context/         # AppContext (state + actions), ToastContext
 │   ├── hooks/           # useDocumentTitle
 │   ├── pages/           # One component per route
-│   ├── services/        # Seed data, storage, validation/normalisation
+│   ├── services/        # Curriculum, seed data, storage, validation
 │   ├── styles/          # global, layout, components, pages CSS
 │   ├── types/           # Shared TypeScript data model
 │   ├── utils/           # Date, task, project, learning and analytics helpers
@@ -181,6 +190,7 @@ Backups exported from Settings use the same shape:
 {
   "app": "devtrack",
   "version": 1,
+  "curriculumVersion": 2,
   "tasks": [],
   "projects": [],
   "topics": [],
@@ -191,13 +201,18 @@ Backups exported from Settings use the same shape:
 
 Importing validates the file, shows how many tasks/projects/topics it contains,
 and asks for confirmation before replacing anything. Resource links are limited
-to `http://` and `https://`.
+to `http://` and `https://`. Topics may also carry a `learningPlan` object and
+tasks a `learningTask` link; older backups without those fields import cleanly
+and start with no plan, while unknown or malformed plan steps are discarded
+without touching the topic's notes, resources or completion date.
 
 ## Notes on the design
 
 - **Progress is a calculation, not a stored value.** Task completion drives
-  project progress; topic status drives roadmap progress. Nothing is inferred
-  or auto-completed.
+  project progress. A completed topic counts as 1; an unfinished topic with an
+  active plan contributes its completed plan steps, so the roadmap reflects work
+  without pretending the topic is finished. A topic is completed only when every
+  plan step is checked (or when the user sets it manually).
 - **One context, small actions.** `AppContext` owns the `AppData` object and
   exposes focused functions (`addTask`, `updateTopic`, `updateSkillLevel`, …).
   Pages never touch LocalStorage directly.
@@ -208,18 +223,59 @@ to `http://` and `https://`.
 
 ## Roadmap content
 
-The 61 seeded topics are organised into seven phases:
+The built-in curriculum has 15 phases, 229 learning topics and 30 practical
+projects. It is ordered by dependency, and every item is an estimate rather than
+a deadline.
+
+Learning-plan content lives in `src/services/learningPlanContent.ts` (curated
+concepts for each seed topic) and `src/services/learningPlans.ts` (module
+building, resources, mistakes and progress). The plan itself is derived app
+content; only progress, status timestamps and generated task keys are stored on
+the topic. Generated tasks carry a `learningTask` link back to the topic, module
+and step, and their IDs are deterministic so a resume cannot create duplicates.
 
 1. Programming Foundations
-2. Frontend Development
-3. Backend Development
-4. Mobile Development
-5. Real-Time Systems
-6. DevOps and Cloud
-7. Advanced Engineering
+2. Computer Science Fundamentals
+3. Computer Networking
+4. Frontend Engineering
+5. Mobile Development
+6. Backend Engineering
+7. Databases and Data Engineering
+8. Real-Time Communication
+9. Remote Streaming and Parsec-Style Engineering
+10. Social and Community Systems
+11. Cybersecurity and Privacy
+12. Linux, DevOps and Infrastructure
+13. Software Architecture and System Design
+14. Testing, Quality and Observability
+15. Advanced and Optional Specializations
 
-Topics can be added, edited, moved between phases, linked to resources and
-removed. All seeded topics start as **Not started**.
+Each phase lists prerequisites, learning objectives, an effort estimate,
+completion criteria and practical projects. Each item supports a track
+(**core**, **advanced** or **optional**), prerequisites, a practical exercise,
+completion criteria and an effort estimate. Optional work is never treated as a
+prerequisite for the core path, and the roadmap recommends the next unblocked
+core item.
+
+Items can be added, edited, moved between phases, linked to resources and
+removed. All seeded items start as **Not started**.
+
+### Curriculum migrations
+
+Seed content lives in `src/services/curriculum.ts`. Every seeded item has a
+permanent key, and saved workspaces store a `curriculumVersion`. When a newer
+curriculum is shipped, the app merges it once:
+
+- existing item IDs, statuses, notes, resources, dates, priority and difficulty
+  are preserved;
+- old seven-phase topics are matched by key, legacy name or phase and moved to
+  the equivalent new phase;
+- unmatched custom topics are preserved;
+- missing seed items are added as **Not started**, never completed;
+- repeated launches with the same version add nothing and create no duplicates.
+
+The LocalStorage key and shape stay compatible. Older data without
+`curriculumVersion` is treated as version 0 and migrated on load.
 
 ## License
 
